@@ -102,7 +102,7 @@ const CropAdvisor = () => {
   });
 
   useEffect(() => {
-    if (farms && farms.length > 0) {
+    if (farms && Array.isArray(farms) && farms.length > 0) {
       setFarmId(farms[0].id);
     }
   }, [farms]);
@@ -134,17 +134,17 @@ const CropAdvisor = () => {
   };
 
   const getCropRecommendations = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'crop')[0];
   };
 
   const getIrrigationRecommendations = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'irrigation')[0];
   };
 
   const getWeatherAlerts = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'weather_alert')[0];
   };
 

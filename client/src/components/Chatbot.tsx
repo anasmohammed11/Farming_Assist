@@ -13,6 +13,7 @@ interface User {
   id: number;
   username: string;
   language: string;
+  displayName?: string;
 }
 
 const Chatbot = ({ user }: { user: User | null }) => {
@@ -20,7 +21,7 @@ const Chatbot = ({ user }: { user: User | null }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      content: `Hello${user ? ' ' + user.displayName : ''}! I'm your Smart Farming Assistant. How can I help you today?\n\nYou can ask me about:\n- Crop recommendations\n- Irrigation advice\n- Weather forecasts\n- Pest management`,
+      content: `Hello${user?.displayName ? ' ' + user.displayName : ''}! I'm your Smart Farming Assistant. How can I help you today?\n\nYou can ask me about:\n- Crop recommendations\n- Irrigation advice\n- Weather forecasts\n- Pest management`,
       sender: 'ai'
     }
   ]);
