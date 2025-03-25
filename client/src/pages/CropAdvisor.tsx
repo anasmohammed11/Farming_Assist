@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import LandInputForm from "@/components/LandInputForm";
 
 interface Recommendation {
   id: number;
@@ -172,6 +173,7 @@ const CropAdvisor = () => {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="recommendations">AI Recommendations</TabsTrigger>
+          <TabsTrigger value="land-input">Land Input</TabsTrigger>
           <TabsTrigger value="crops">Crop Database</TabsTrigger>
           <TabsTrigger value="planner">Seasonal Planner</TabsTrigger>
         </TabsList>
@@ -249,6 +251,59 @@ const CropAdvisor = () => {
                 </div>
               </CardContent>
             </Card>
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="land-input">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="md:col-span-2">
+              <LandInputForm farmId={farmId} />
+            </div>
+            <div className="md:col-span-1">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Why Input Land Data?</CardTitle>
+                  <CardDescription>
+                    How manual input improves recommendations
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-medium text-neutral-700 mb-2">Better Crop Recommendations</h3>
+                      <p className="text-sm text-neutral-600">
+                        By providing detailed information about your soil type, moisture levels, and pH, our AI can suggest crops that are specifically suited to your land conditions.
+                      </p>
+                    </div>
+                    
+                    <div>
+                      <h3 className="font-medium text-neutral-700 mb-2">Personalized Irrigation Schedule</h3>
+                      <p className="text-sm text-neutral-600">
+                        Different soil types retain water differently. Manual input helps create watering schedules optimized for your specific land conditions.
+                      </p>
+                    </div>
+                    
+                    <div>
+                      <h3 className="font-medium text-neutral-700 mb-2">Targeted Solutions</h3>
+                      <p className="text-sm text-neutral-600">
+                        If your land has particular challenges like high acidity or poor drainage, the AI can suggest appropriate amendments and management practices.
+                      </p>
+                    </div>
+                    
+                    <div className="p-3 bg-info/10 rounded-lg text-info border border-info/30 text-sm">
+                      <div className="flex items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>
+                          After submitting your land information, view the AI Recommendations tab to see your new personalized recommendations.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </TabsContent>
         
