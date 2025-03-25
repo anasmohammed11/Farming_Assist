@@ -1,0 +1,380 @@
+import type { Express, Request, Response } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { z } from "zod";
+import {
+  insertUserSchema,
+  insertFarmSchema,
+  insertWeatherSchema,
+  insertSoilHealthSchema,
+  insertRecommendationSchema,
+  insertActivityLogSchema,
+  insertChatMessageSchema,
+} from "@shared/schema";
+import fetch from "node-fetch";
+
+// Gemini API setup
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyBIh5FwowFFImJEMSkVnnX07H0jfTd1QOc";
+const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro-latest:generateContent";
+
+// OpenMeteo API URL
+const OPEN_METEO_API_URL = "https://api.open-meteo.com/v1/forecast";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // API prefix
+  const apiPrefix = "/api";
+
+  // Get current user
+  app.get(`${apiPrefix}/user`, async (req, res) => {
+    // For demo purposes, return the demo user
+    const user = await storage.getUser(1);
+    if (user) {
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } else {
+      res.status(404).json({ message: "User not found" });
+    }
+  });
+
+  // Get user's farms
+  app.get(`${apiPrefix}/farms`, async (req, res) => {
+    const userId = 1; // For demo purposes
+    const farms = await storage.getFarms(userId);
+    res.json(farms);
+  });
+
+  // Get farm by ID
+  app.get(`${apiPrefix}/farms/:id`, async (req, res) => {
+    const farmId = parseInt(req.params.id);
+    const farm = await storage.getFarm(farmId);
+    
+    if (!farm) {
+      return res.status(404).json({ message: "Farm not found" });
+    }
+    
+    res.json(farm);
+  });
+
+  // Get weather data for a farm
+  app.get(`${apiPrefix}/weather/:farmId`, async (req, res) => {
+    const farmId = parseInt(req.params.farmId);
+    const weatherData = await storage.getWeatherData(farmId);
+    
+    if (!weatherData) {
+      return res.status(404).json({ message: "Weather data not found" });
+    }
+    
+    res.json(weatherData);
+  });
+
+  // Fetch real-time weather data from OpenMeteo
+  app.get(`${apiPrefix}/weather/fetch/:location`, async (req, res) => {
+    const { location } = req.params;
+    
+    try {
+      // Get latitude and longitude from location parameter (format: lat,long)
+      const [latitude, longitude] = location.split(',').map(Number);
+      
+      if (isNaN(latitude) || isNaN(longitude)) {
+        return res.status(400).json({ message: "Invalid location format. Use 'latitude,longitude'" });
+      }
+      
+      const params = new URLSearchParams({
+        latitude: latitude.toString(),
+        longitude: longitude.toString(),
+        current: "temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,weather_code,uv_index",
+        daily: "temperature_2m_max,temperature_2m_min,weather_code",
+        timezone: "auto",
+        forecast_days: "7"
+      });
+      
+      const response = await fetch(`${OPEN_METEO_API_URL}?${params}`);
+      const data = await response.json();
+      
+      res.json(data);
+    } catch (error) {
+      console.error("Error fetching weather data:", error);
+      res.status(500).json({ message: "Failed to fetch weather data" });
+    }
+  });
+
+  // Get soil health for a farm
+  app.get(`${apiPrefix}/soil-health/:farmId`, async (req, res) => {
+    const farmId = parseInt(req.params.farmId);
+    const soilHealth = await storage.getSoilHealth(farmId);
+    
+    if (!soilHealth) {
+      return res.status(404).json({ message: "Soil health data not found" });
+    }
+    
+    res.json(soilHealth);
+  });
+
+  // Get recommendations for a farm
+  app.get(`${apiPrefix}/recommendations/:farmId`, async (req, res) => {
+    const farmId = parseInt(req.params.farmId);
+    const recommendations = await storage.getRecommendations(farmId);
+    res.json(recommendations);
+  });
+
+  // Mark recommendation as read
+  app.patch(`${apiPrefix}/recommendations/:id/read`, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const updatedRecommendation = await storage.markRecommendationAsRead(id);
+    
+    if (!updatedRecommendation) {
+      return res.status(404).json({ message: "Recommendation not found" });
+    }
+    
+    res.json(updatedRecommendation);
+  });
+
+  // Get activity logs for a farm
+  app.get(`${apiPrefix}/activity-logs/:farmId`, async (req, res) => {
+    const farmId = parseInt(req.params.farmId);
+    const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
+    const activityLogs = await storage.getActivityLogs(farmId, limit);
+    res.json(activityLogs);
+  });
+
+  // Get chat messages for a user
+  app.get(`${apiPrefix}/chat-messages/:userId`, async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    const chatMessages = await storage.getChatMessages(userId);
+    res.json(chatMessages);
+  });
+
+  // Create a new chat message
+  app.post(`${apiPrefix}/chat-messages`, async (req, res) => {
+    try {
+      const chatMessageData = insertChatMessageSchema.parse(req.body);
+      const message = await storage.createChatMessage(chatMessageData);
+      
+      // Get user's farm for context
+      const farms = await storage.getFarms(message.userId);
+      const farm = farms[0]; // Assume user has at least one farm
+      
+      // Get weather data for context
+      const weatherData = await storage.getWeatherData(farm.id);
+      
+      // Get soil health data for context
+      const soilHealth = await storage.getSoilHealth(farm.id);
+      
+      // Create context for Gemini prompt
+      const context = {
+        userMessage: message.message,
+        farm: farm,
+        weather: weatherData,
+        soil: soilHealth,
+        language: (await storage.getUser(message.userId))?.language || "english"
+      };
+      
+      // Generate AI response using Gemini
+      try {
+        const apiResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: generateGeminiPrompt(context)
+              }]
+            }]
+          })
+        });
+        
+        const responseData = await apiResponse.json();
+        const aiResponse = responseData.candidates?.[0]?.content?.parts?.[0]?.text || "I'm sorry, I couldn't generate a response at this time.";
+        
+        // Update message with AI response
+        const updatedMessage = await storage.updateChatMessageResponse(message.id, aiResponse);
+        res.json(updatedMessage);
+      } catch (error) {
+        console.error("Error calling Gemini API:", error);
+        const fallbackResponse = "I'm sorry, I'm having trouble connecting to my AI services. Please try again later.";
+        const updatedMessage = await storage.updateChatMessageResponse(message.id, fallbackResponse);
+        res.json(updatedMessage);
+      }
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid message data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  // Generate AI recommendations based on farm data
+  app.post(`${apiPrefix}/generate-recommendations/:farmId`, async (req, res) => {
+    const farmId = parseInt(req.params.farmId);
+    
+    // Get farm data
+    const farm = await storage.getFarm(farmId);
+    if (!farm) {
+      return res.status(404).json({ message: "Farm not found" });
+    }
+    
+    // Get weather data
+    const weatherData = await storage.getWeatherData(farmId);
+    
+    // Get soil health data
+    const soilHealth = await storage.getSoilHealth(farmId);
+    
+    // Create context for Gemini prompt
+    const context = {
+      farm,
+      weather: weatherData,
+      soil: soilHealth
+    };
+    
+    try {
+      // Generate crop recommendations
+      const cropRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific crop recommendations. Suggest 3-5 crops that would grow well under these conditions. Consider the current weather forecast, soil conditions, and season. Format your response as a single paragraph without bullet points or lists.`;
+      
+      const cropResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: cropRecommendationPrompt
+            }]
+          }]
+        })
+      });
+      
+      const cropResponseData = await cropResponse.json();
+      const cropRecommendation = cropResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to generate crop recommendations at this time.";
+      
+      // Generate irrigation recommendations
+      const irrigationRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific irrigation advice. Consider the current weather forecast, soil moisture levels, and crop water requirements. Format your response as a single paragraph without bullet points or lists.`;
+      
+      const irrigationResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: irrigationRecommendationPrompt
+            }]
+          }]
+        })
+      });
+      
+      const irrigationResponseData = await irrigationResponse.json();
+      const irrigationRecommendation = irrigationResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to generate irrigation recommendations at this time.";
+      
+      // Check for weather alerts
+      let weatherAlert = null;
+      if (weatherData) {
+        const weatherAlertPrompt = `Based on this weather forecast: ${JSON.stringify(weatherData)}, identify any potential weather risks or alerts that a farmer should be aware of. Only mention significant concerns like extreme heat, frost, heavy rain, or drought. If there are no concerns, say "No significant weather alerts at this time." Format your response as a single paragraph without bullet points or lists.`;
+        
+        const weatherAlertResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: weatherAlertPrompt
+              }]
+            }]
+          })
+        });
+        
+        const weatherAlertResponseData = await weatherAlertResponse.json();
+        weatherAlert = weatherAlertResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "No significant weather alerts at this time.";
+      }
+      
+      // Store recommendations
+      const recommendations = [];
+      
+      const cropRec = await storage.createRecommendation({
+        farmId,
+        type: "crop",
+        content: cropRecommendation,
+        source: "AI",
+        isRead: false
+      });
+      recommendations.push(cropRec);
+      
+      const irrigationRec = await storage.createRecommendation({
+        farmId,
+        type: "irrigation",
+        content: irrigationRecommendation,
+        source: "AI",
+        isRead: false
+      });
+      recommendations.push(irrigationRec);
+      
+      if (weatherAlert && !weatherAlert.includes("No significant weather alerts")) {
+        const weatherRec = await storage.createRecommendation({
+          farmId,
+          type: "weather_alert",
+          content: weatherAlert,
+          source: "AI",
+          isRead: false
+        });
+        recommendations.push(weatherRec);
+      }
+      
+      // Create activity log
+      await storage.createActivityLog({
+        farmId,
+        type: "recommendation",
+        description: "Generated new AI-powered recommendations"
+      });
+      
+      res.json(recommendations);
+    } catch (error) {
+      console.error("Error generating recommendations:", error);
+      res.status(500).json({ message: "Failed to generate recommendations" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
+
+// Helper function to generate Gemini prompt based on context
+function generateGeminiPrompt(context: any): string {
+  const { userMessage, farm, weather, soil, language } = context;
+  
+  // Determine if we need to respond in Tamil
+  const respondInTamil = language === "tamil";
+  
+  let prompt = `You are an AI-powered Smart Farming Assistant specializing in agriculture. Your role is to provide helpful farming advice based on weather conditions, soil health, and farming best practices.
+
+Context about the farm:
+- Farm Name: ${farm?.name || "Unknown"}
+- Location: ${farm?.location || "Unknown"}
+- Soil Type: ${farm?.soilType || "Unknown"}
+- Current Crops: ${farm?.crops?.join(", ") || "Unknown"}
+
+Current Weather Conditions:
+- Temperature: ${weather?.temperature || "Unknown"}°C (Feels like: ${weather?.feelsLike || "Unknown"}°C)
+- Humidity: ${weather?.humidity || "Unknown"}%
+- Wind Speed: ${weather?.windSpeed || "Unknown"} km/h
+- Condition: ${weather?.condition || "Unknown"}
+
+Soil Health:
+- Moisture Level: ${soil?.moistureLevel || "Unknown"}%
+- Nutrient Content: ${soil?.nutrientContent || "Unknown"}%
+- pH Level: ${soil?.phLevel ? soil.phLevel / 10 : "Unknown"}
+
+User Query: "${userMessage}"
+
+${respondInTamil 
+  ? "IMPORTANT: The user speaks Tamil. First provide your answer in English and then translate it to Tamil. Both responses should be complete and helpful, not abbreviated."
+  : "Provide your answer in English."}
+
+Keep your response helpful, practical, and focused on agriculture. Provide specific advice that considers the current weather and soil conditions. If you're not sure about something, acknowledge that limitation rather than making up information.`;
+
+  return prompt;
+}
