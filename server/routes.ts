@@ -54,6 +54,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     res.json(farm);
   });
+  
+  // Update farm information
+  app.patch(`${apiPrefix}/farms/:id`, async (req, res) => {
+    try {
+      const farmId = parseInt(req.params.id);
+      const farm = await storage.getFarm(farmId);
+      
+      if (!farm) {
+        return res.status(404).json({ message: "Farm not found" });
+      }
+      
+      // Extract only the properties we allow to be updated
+      const { name, location, soilType, size, crops } = req.body;
+      
+      const farmData: Partial<InsertFarm> = {};
+      if (name !== undefined) farmData.name = name;
+      if (location !== undefined) farmData.location = location;
+      if (soilType !== undefined) farmData.soilType = soilType;
+      if (size !== undefined) farmData.size = size;
+      if (crops !== undefined) farmData.crops = crops;
+      
+      const updatedFarm = await storage.updateFarm(farmId, farmData);
+      
+      // Create activity log
+      await storage.createActivityLog({
+        farmId,
+        type: "farm",
+        description: "Updated farm information"
+      });
+      
+      res.json(updatedFarm);
+    } catch (error) {
+      console.error("Error updating farm:", error);
+      res.status(500).json({ message: "Failed to update farm" });
+    }
+  });
 
   // Get weather data for a farm
   app.get(`${apiPrefix}/weather/:farmId`, async (req, res) => {

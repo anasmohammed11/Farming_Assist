@@ -20,6 +20,7 @@ export interface IStorage {
   getFarms(userId: number): Promise<Farm[]>;
   getFarm(id: number): Promise<Farm | undefined>;
   createFarm(farm: InsertFarm): Promise<Farm>;
+  updateFarm(id: number, farmData: Partial<InsertFarm>): Promise<Farm | undefined>;
 
   // Weather methods
   getWeatherData(farmId: number): Promise<WeatherData | undefined>;
@@ -215,6 +216,22 @@ export class MemStorage implements IStorage {
     };
     this.farmsMap.set(id, farm);
     return farm;
+  }
+  
+  async updateFarm(id: number, farmData: Partial<InsertFarm>): Promise<Farm | undefined> {
+    const farm = this.farmsMap.get(id);
+    if (farm) {
+      const updatedFarm = {
+        ...farm,
+        ...farmData,
+        // Make sure these fields aren't overwritten
+        id: farm.id,
+        createdAt: farm.createdAt
+      };
+      this.farmsMap.set(id, updatedFarm);
+      return updatedFarm;
+    }
+    return undefined;
   }
 
   // Weather methods
