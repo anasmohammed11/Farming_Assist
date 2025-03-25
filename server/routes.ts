@@ -109,6 +109,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     res.json(soilHealth);
   });
+  
+  // Create or update soil health data
+  app.post(`${apiPrefix}/soil-health`, async (req, res) => {
+    try {
+      const soilHealthData = insertSoilHealthSchema.parse(req.body);
+      const soilHealth = await storage.createSoilHealth(soilHealthData);
+      
+      // Create activity log
+      await storage.createActivityLog({
+        farmId: soilHealth.farmId,
+        type: "soil",
+        description: "Updated soil health data"
+      });
+      
+      res.status(201).json(soilHealth);
+    } catch (error) {
+      console.error("Error creating soil health data:", error);
+      res.status(400).json({ message: "Invalid soil health data" });
+    }
+  });
 
   // Get recommendations for a farm
   app.get(`${apiPrefix}/recommendations/:farmId`, async (req, res) => {
@@ -206,8 +226,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate AI recommendations based on farm data
-  app.post(`${apiPrefix}/generate-recommendations/:farmId`, async (req, res) => {
-    const farmId = parseInt(req.params.farmId);
+  // Generate recommendations based on farm ID (path parameter) or full input data (body)
+  app.post(`${apiPrefix}/generate-recommendations/:farmId?`, async (req, res) => {
+    let farmId: number;
+    let manualInput = false;
+    let manualSoilType: string | undefined;
+    let manualMoistureLevel: number | undefined;
+    let manualPhLevel: number | undefined;
+    let manualCropType: string | undefined;
+    let manualLandSize: string | undefined;
+    
+    // Check if this is a request with manual input data
+    if (req.body && req.body.manualInput) {
+      farmId = parseInt(req.body.farmId as string);
+      manualInput = true;
+      manualSoilType = req.body.soilType;
+      manualMoistureLevel = req.body.moistureLevel !== undefined ? parseFloat(req.body.moistureLevel) : undefined;
+      manualPhLevel = req.body.phLevel !== undefined ? parseFloat(req.body.phLevel) : undefined;
+      manualCropType = req.body.cropType;
+      manualLandSize = req.body.landSize;
+    } else {
+      // Traditional path-based farm ID
+      farmId = parseInt(req.params.farmId);
+    }
     
     // Get farm data
     const farm = await storage.getFarm(farmId);
@@ -221,16 +262,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Get soil health data
     const soilHealth = await storage.getSoilHealth(farmId);
     
-    // Create context for Gemini prompt
+    // Create context for Gemini prompt, incorporating manual inputs if provided
     const context = {
-      farm,
+      farm: {
+        ...farm,
+        soilType: manualSoilType || farm.soilType,
+        size: manualLandSize || farm.size,
+        crops: manualCropType ? [manualCropType] : farm.crops
+      },
       weather: weatherData,
-      soil: soilHealth
+      soil: {
+        ...soilHealth,
+        moistureLevel: manualMoistureLevel !== undefined ? manualMoistureLevel : soilHealth?.moistureLevel,
+        phLevel: manualPhLevel !== undefined ? manualPhLevel : soilHealth?.phLevel
+      },
+      manualInput
     };
     
     try {
-      // Generate crop recommendations
-      const cropRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific crop recommendations. Suggest 3-5 crops that would grow well under these conditions. Consider the current weather forecast, soil conditions, and season. Format your response as a single paragraph without bullet points or lists.`;
+      // Generate crop recommendations with enhanced prompt for manual input
+      let cropRecommendationPrompt;
+      
+      if (manualInput) {
+        cropRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide detailed crop recommendations. 
+        This data includes MANUALLY INPUT soil and land parameters, so prioritize these over general recommendations.
+        
+        Pay special attention to:
+        - Soil type: ${manualSoilType || 'Not specified'}
+        - Soil moisture: ${manualMoistureLevel !== undefined ? `${manualMoistureLevel}%` : 'Not specified'}
+        - Soil pH: ${manualPhLevel !== undefined ? manualPhLevel : 'Not specified'}
+        ${manualCropType ? `- Current/desired crop: ${manualCropType}` : ''}
+        
+        Suggest 3-5 crops that would grow well under these specific conditions, explaining why they're suitable for this exact soil type and pH level.
+        If a specific crop was mentioned, evaluate its suitability and suggest alternatives if needed.
+        Consider the current weather forecast, soil conditions, and season. Format your response as a detailed paragraph without bullet points or lists.`;
+      } else {
+        cropRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific crop recommendations. 
+        Suggest 3-5 crops that would grow well under these conditions. 
+        Consider the current weather forecast, soil conditions, and season. Format your response as a single paragraph without bullet points or lists.`;
+      }
       
       const cropResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
         method: "POST",
@@ -249,8 +319,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cropResponseData = await cropResponse.json();
       const cropRecommendation = cropResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to generate crop recommendations at this time.";
       
-      // Generate irrigation recommendations
-      const irrigationRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific irrigation advice. Consider the current weather forecast, soil moisture levels, and crop water requirements. Format your response as a single paragraph without bullet points or lists.`;
+      // Generate irrigation recommendations with enhanced prompt for manual input
+      let irrigationRecommendationPrompt;
+      
+      if (manualInput) {
+        irrigationRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific irrigation advice.
+        This data includes MANUALLY INPUT soil moisture level of ${manualMoistureLevel !== undefined ? `${manualMoistureLevel}%` : 'unknown'} and soil type of ${manualSoilType || 'unknown'}.
+        
+        Create a tailored irrigation schedule that considers:
+        - The specific soil type and its water retention properties
+        - The current moisture level as manually measured
+        - Current weather forecast and expected precipitation
+        
+        Provide detailed watering recommendations including frequency, amount, and best practices for the specific soil type mentioned.
+        Format your response as a detailed paragraph without bullet points or lists.`;
+      } else {
+        irrigationRecommendationPrompt = `Based on this farm data: ${JSON.stringify(context)}, provide specific irrigation advice. 
+        Consider the current weather forecast, soil moisture levels, and crop water requirements. 
+        Format your response as a single paragraph without bullet points or lists.`;
+      }
       
       const irrigationResponse = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
         method: "POST",
@@ -324,11 +411,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         recommendations.push(weatherRec);
       }
       
-      // Create activity log
+      // Create activity log with more descriptive message for manual input
       await storage.createActivityLog({
         farmId,
         type: "recommendation",
-        description: "Generated new AI-powered recommendations"
+        description: manualInput 
+          ? "Generated AI-powered recommendations from manual land input data" 
+          : "Generated new AI-powered recommendations"
       });
       
       res.json(recommendations);
