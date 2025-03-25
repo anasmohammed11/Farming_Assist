@@ -50,13 +50,13 @@ const Settings = () => {
     setLoading(true);
     
     try {
-      // In a real implementation, this would update the user profile
-      // await apiRequest("PUT", "/api/user", {
-      //   displayName,
-      //   farmName,
-      //   location,
-      //   language
-      // });
+      // Actually update the user profile
+      await apiRequest("PUT", "/api/user", {
+        displayName,
+        farmName,
+        location,
+        language
+      });
       
       toast({
         title: "Profile updated",

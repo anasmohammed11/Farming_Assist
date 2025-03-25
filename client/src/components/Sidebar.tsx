@@ -19,9 +19,18 @@ const Sidebar = ({ user, isMobile, isOpen, toggleSidebar }: SidebarProps) => {
   const [location] = useLocation();
   const [language, setLanguage] = useState(user?.language || "english");
 
-  const handleLanguageChange = (newLanguage: string) => {
+  const handleLanguageChange = async (newLanguage: string) => {
     setLanguage(newLanguage);
-    // In a real app, this would update the user's language preference in the backend
+    
+    try {
+      // Actually update the user's language preference in the backend
+      await apiRequest("PUT", "/api/user", {
+        language: newLanguage
+      });
+      console.log(`Language changed to ${newLanguage}`);
+    } catch (error) {
+      console.error("Error updating language:", error);
+    }
   };
 
   const navItems = [
@@ -50,15 +59,6 @@ const Sidebar = ({ user, isMobile, isOpen, toggleSidebar }: SidebarProps) => {
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 20 20" fill="currentColor">
           <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
           <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-        </svg>
-      )
-    },
-    {
-      path: "/reports",
-      label: "Reports",
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 20 20" fill="currentColor">
-          <path fillRule="evenodd" d="M5 4a3 3 0 00-3 3v6a3 3 0 003 3h10a3 3 0 003-3V7a3 3 0 00-3-3H5zm-1 9v-1h5v2H5a1 1 0 01-1-1zm7 1h4a1 1 0 001-1v-1h-5v2zm0-4h5V8h-5v2zM9 8H4v2h5V8z" clipRule="evenodd" />
         </svg>
       )
     },

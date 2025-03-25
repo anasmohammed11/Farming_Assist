@@ -9,7 +9,6 @@ import Chatbot from "@/components/Chatbot";
 import Dashboard from "@/pages/Dashboard";
 import Weather from "@/pages/Weather";
 import CropAdvisor from "@/pages/CropAdvisor";
-import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import { apiRequest } from "./lib/queryClient";
 import { useIsMobile } from "./hooks/use-mobile";
@@ -20,7 +19,6 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/weather" component={Weather} />
       <Route path="/crop-advisor" component={CropAdvisor} />
-      <Route path="/reports" component={Reports} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
