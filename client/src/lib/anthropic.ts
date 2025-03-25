@@ -30,7 +30,7 @@ Based on this information, please analyze this query: ${text}`;
       model: 'claude-3-7-sonnet-20250219',
     });
 
-    return message.content[0].text;
+    return message.content[0].text as string;
   } catch (error) {
     console.error("Error analyzing query with Claude:", error);
     throw new Error("Failed to analyze query");
@@ -76,7 +76,7 @@ Provide recommendations in these areas:
       ],
     });
 
-    return response.content[0].text;
+    return response.content[0].text as string;
   } catch (error) {
     console.error("Failed to generate recommendations with Claude:", error);
     throw new Error("Could not generate recommendations");
@@ -118,7 +118,7 @@ Please provide:
       ],
     });
 
-    return response.content[0].text;
+    return response.content[0].text as string;
   } catch (error) {
     console.error("Failed to analyze soil health with Claude:", error);
     throw new Error("Could not analyze soil health data");
@@ -148,7 +148,7 @@ export async function getSoilHealthReport(soilData: any): Promise<any> {
     });
 
     // Parse the JSON response
-    const jsonMatch = response.content[0].text.match(/\{[\s\S]*\}/);
+    const jsonMatch = (response.content[0].text as string).match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       return JSON.parse(jsonMatch[0]);
     }

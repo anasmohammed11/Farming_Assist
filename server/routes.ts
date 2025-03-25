@@ -17,6 +17,11 @@ import fetch from "node-fetch";
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyBIh5FwowFFImJEMSkVnnX07H0jfTd1QOc";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro-latest:generateContent";
 
+// Anthropic API setup
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+// the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
+const ANTHROPIC_MODEL = "claude-3-7-sonnet-20250219";
+
 // OpenMeteo API URL
 const OPEN_METEO_API_URL = "https://api.open-meteo.com/v1/forecast";
 
@@ -460,6 +465,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating recommendations:", error);
       res.status(500).json({ message: "Failed to generate recommendations" });
+    }
+  });
+  
+  // Analyze soil health data with Anthropic (Claude AI)
+  app.post(`${apiPrefix}/analyze-soil`, async (req, res) => {
+    // Check if API key is available
+    if (!ANTHROPIC_API_KEY) {
+      return res.status(400).json({ message: "ANTHROPIC_API_KEY not configured" });
+    }
+    
+    try {
+      const { soilType, moistureLevel, phLevel, nutrientContent, farmId } = req.body;
+      
+      if (!soilType || moistureLevel === undefined || phLevel === undefined) {
+        return res.status(400).json({ message: "Missing required soil parameters" });
+      }
+      
+      // Import Anthropic SDK
+      const Anthropic = require('@anthropic-ai/sdk');
+      const anthropic = new Anthropic({
+        apiKey: ANTHROPIC_API_KEY
+      });
+      
+      // Create analysis query
+      const response = await anthropic.messages.create({
+        model: ANTHROPIC_MODEL,
+        max_tokens: 1000,
+        messages: [
+          { 
+            role: 'user', 
+            content: `As an agricultural soil expert, analyze these soil parameters and provide detailed feedback:
+            
+Soil Type: ${soilType}
+Moisture Level: ${moistureLevel}%
+pH Level: ${phLevel}
+${nutrientContent !== undefined ? `Nutrient Content: ${nutrientContent}%` : ''}
+
+Please provide:
+1. Overall soil health assessment
+2. Optimal crops for this soil type and condition
+3. Specific recommendations to improve soil health
+4. How these soil conditions might affect water retention and irrigation needs
+5. Potential nutrient deficiencies based on the soil type and pH`
+          }
+        ],
+      });
+      
+      const analysis = response.content[0].text as string;
+      
+      // Record activity if farmId provided
+      if (farmId) {
+        await storage.createActivityLog({
+          farmId: parseInt(farmId),
+          type: "analysis",
+          description: "Analyzed soil health with advanced AI"
+        });
+      }
+      
+      // Return the analysis
+      res.json({ 
+        analysis,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error analyzing soil health with Anthropic:", error);
+      res.status(500).json({ message: "Failed to analyze soil health" });
     }
   });
 
