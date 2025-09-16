@@ -50,7 +50,7 @@ const Weather = () => {
   });
 
   useEffect(() => {
-    if (farms && farms.length > 0) {
+    if (farms && Array.isArray(farms) && farms.length > 0) {
       setFarmId(farms[0].id);
     }
   }, [farms]);
@@ -93,7 +93,7 @@ const Weather = () => {
     );
   }
 
-  const weather: WeatherData = weatherData;
+  const weather: WeatherData = weatherData as WeatherData;
 
   return (
     <div className="p-6 max-w-7xl mx-auto">

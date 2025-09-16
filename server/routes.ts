@@ -10,8 +10,10 @@ import {
   insertRecommendationSchema,
   insertActivityLogSchema,
   insertChatMessageSchema,
+  type InsertFarm,
 } from "@shared/schema";
 import fetch from "node-fetch";
+import Anthropic from "@anthropic-ai/sdk";
 
 // Gemini API setup
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyBIh5FwowFFImJEMSkVnnX07H0jfTd1QOc";
@@ -246,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           })
         });
         
-        const responseData = await apiResponse.json();
+        const responseData = await apiResponse.json() as any;
         const aiResponse = responseData.candidates?.[0]?.content?.parts?.[0]?.text || "I'm sorry, I couldn't generate a response at this time.";
         
         // Update message with AI response
@@ -288,7 +290,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       manualLandSize = req.body.landSize;
     } else {
       // Traditional path-based farm ID
-      farmId = parseInt(req.params.farmId);
+      farmId = parseInt(req.params.farmId!);
     }
     
     // Get farm data
@@ -357,7 +359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       });
       
-      const cropResponseData = await cropResponse.json();
+      const cropResponseData = await cropResponse.json() as any;
       const cropRecommendation = cropResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to generate crop recommendations at this time.";
       
       // Generate irrigation recommendations with enhanced prompt for manual input
@@ -394,7 +396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       });
       
-      const irrigationResponseData = await irrigationResponse.json();
+      const irrigationResponseData = await irrigationResponse.json() as any;
       const irrigationRecommendation = irrigationResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to generate irrigation recommendations at this time.";
       
       // Check for weather alerts
@@ -416,7 +418,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           })
         });
         
-        const weatherAlertResponseData = await weatherAlertResponse.json();
+        const weatherAlertResponseData = await weatherAlertResponse.json() as any;
         weatherAlert = weatherAlertResponseData.candidates?.[0]?.content?.parts?.[0]?.text || "No significant weather alerts at this time.";
       }
       
@@ -482,8 +484,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Missing required soil parameters" });
       }
       
-      // Import Anthropic SDK
-      const Anthropic = require('@anthropic-ai/sdk');
+      // Initialize Anthropic client
       const anthropic = new Anthropic({
         apiKey: ANTHROPIC_API_KEY
       });
@@ -512,7 +513,9 @@ Please provide:
         ],
       });
       
-      const analysis = response.content[0].text as string;
+      // Extract the analysis from the response
+      const analysisBlock = response.content.find(block => block.type === 'text');
+      const analysis = analysisBlock ? (analysisBlock as any).text : 'Analysis could not be generated';
       
       // Record activity if farmId provided
       if (farmId) {

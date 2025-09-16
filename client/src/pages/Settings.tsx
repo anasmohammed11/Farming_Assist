@@ -39,10 +39,10 @@ const Settings = () => {
 
   useEffect(() => {
     if (user) {
-      setDisplayName(user.displayName || "");
-      setFarmName(user.farmName || "");
-      setLocation(user.location || "");
-      setLanguage(user.language || "english");
+      setDisplayName((user as any).displayName || "");
+      setFarmName((user as any).farmName || "");
+      setLocation((user as any).location || "");
+      setLanguage((user as any).language || "english");
     }
   }, [user]);
 

@@ -52,17 +52,17 @@ const FarmAdvisor = ({ farmId }: { farmId: number }) => {
   };
 
   const getCropRecommendations = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'crop')[0];
   };
 
   const getIrrigationRecommendations = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'irrigation')[0];
   };
 
   const getWeatherAlerts = () => {
-    if (!recommendations) return null;
+    if (!recommendations || !Array.isArray(recommendations)) return null;
     return recommendations.filter((rec: Recommendation) => rec.type === 'weather_alert')[0];
   };
 
@@ -157,7 +157,7 @@ const FarmAdvisor = ({ farmId }: { farmId: number }) => {
       </div>
       
       <Button className="mt-4 w-full" onClick={generateRecommendations}>
-        {recommendations?.length > 0 ? "Update Recommendations" : "Generate Recommendations"}
+        {Array.isArray(recommendations) && recommendations.length > 0 ? "Update Recommendations" : "Generate Recommendations"}
       </Button>
     </Card>
   );

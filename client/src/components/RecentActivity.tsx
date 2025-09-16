@@ -94,7 +94,7 @@ const RecentActivity = ({ farmId }: { farmId: number }) => {
     );
   }
 
-  if (error || !activityLogs || activityLogs.length === 0) {
+  if (error || !activityLogs || !Array.isArray(activityLogs) || activityLogs.length === 0) {
     return (
       <Card className="bg-white rounded-xl shadow-sm border border-neutral-100 p-6">
         <div className="flex justify-between items-center mb-4">
@@ -115,7 +115,7 @@ const RecentActivity = ({ farmId }: { farmId: number }) => {
       </div>
       
       <div className="space-y-4">
-        {activityLogs.map((activity: ActivityLog) => (
+        {Array.isArray(activityLogs) && activityLogs.map((activity: ActivityLog) => (
           <div key={activity.id} className="flex items-start">
             <ActivityTypeIcon type={activity.type} />
             <div className="ml-3 flex-1">

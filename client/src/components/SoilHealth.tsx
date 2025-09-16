@@ -92,7 +92,7 @@ const SoilHealth = ({ farmId }: { farmId: number }) => {
     );
   }
 
-  const soil: SoilHealthData = soilHealth;
+  const soil: SoilHealthData = soilHealth as SoilHealthData;
 
   // Calculate pH text representation (pH is stored as 62 for 6.2)
   const phValue = soil.phLevel / 10;

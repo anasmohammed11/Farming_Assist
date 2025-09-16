@@ -91,7 +91,7 @@ const WeatherDashboard = ({ farmId }: { farmId: number }) => {
     );
   }
 
-  const weather: WeatherData = weatherData;
+  const weather: WeatherData = weatherData as WeatherData;
   
   return (
     <div className="mb-8">

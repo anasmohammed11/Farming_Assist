@@ -189,7 +189,10 @@ export class MemStorage implements IStorage {
     const user: User = { 
       ...insertUser, 
       id,
-      createdAt: timestamp
+      createdAt: timestamp,
+      farmName: insertUser.farmName || null,
+      language: insertUser.language || null,
+      location: insertUser.location || null
     };
     this.usersMap.set(id, user);
     return user;
@@ -212,7 +215,10 @@ export class MemStorage implements IStorage {
     const farm: Farm = { 
       ...insertFarm, 
       id,
-      createdAt: timestamp
+      createdAt: timestamp,
+      size: insertFarm.size || null,
+      soilType: insertFarm.soilType || null,
+      crops: insertFarm.crops || null
     };
     this.farmsMap.set(id, farm);
     return farm;
@@ -240,7 +246,7 @@ export class MemStorage implements IStorage {
       (data) => data.farmId === farmId
     );
     return weatherEntries.sort((a, b) => 
-      b.timestamp.getTime() - a.timestamp.getTime()
+      (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0)
     )[0];
   }
 
@@ -250,7 +256,15 @@ export class MemStorage implements IStorage {
     const data: WeatherData = {
       ...insertData,
       id,
-      timestamp
+      timestamp,
+      temperature: insertData.temperature || null,
+      feelsLike: insertData.feelsLike || null,
+      humidity: insertData.humidity || null,
+      pressure: insertData.pressure || null,
+      windSpeed: insertData.windSpeed || null,
+      uvIndex: insertData.uvIndex || null,
+      condition: insertData.condition || null,
+      forecast: insertData.forecast || null
     };
     this.weatherDataMap.set(id, data);
     return data;
@@ -262,7 +276,7 @@ export class MemStorage implements IStorage {
       (data) => data.farmId === farmId
     );
     return soilEntries.sort((a, b) => 
-      b.timestamp.getTime() - a.timestamp.getTime()
+      (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0)
     )[0];
   }
 
@@ -272,7 +286,10 @@ export class MemStorage implements IStorage {
     const data: SoilHealth = {
       ...insertData,
       id,
-      timestamp
+      timestamp,
+      moistureLevel: insertData.moistureLevel || null,
+      nutrientContent: insertData.nutrientContent || null,
+      phLevel: insertData.phLevel || null
     };
     this.soilHealthMap.set(id, data);
     return data;
@@ -282,7 +299,7 @@ export class MemStorage implements IStorage {
   async getRecommendations(farmId: number): Promise<Recommendation[]> {
     return Array.from(this.recommendationsMap.values())
       .filter((rec) => rec.farmId === farmId)
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      .sort((a, b) => (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0));
   }
 
   async createRecommendation(insertRec: InsertRecommendation): Promise<Recommendation> {
@@ -291,7 +308,8 @@ export class MemStorage implements IStorage {
     const recommendation: Recommendation = {
       ...insertRec,
       id,
-      timestamp
+      timestamp,
+      isRead: insertRec.isRead || false
     };
     this.recommendationsMap.set(id, recommendation);
     return recommendation;
@@ -314,7 +332,7 @@ export class MemStorage implements IStorage {
   async getActivityLogs(farmId: number, limit = 10): Promise<ActivityLog[]> {
     const logs = Array.from(this.activityLogsMap.values())
       .filter((log) => log.farmId === farmId)
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      .sort((a, b) => (b.timestamp?.getTime() || 0) - (a.timestamp?.getTime() || 0));
     
     return logs.slice(0, limit);
   }
@@ -335,7 +353,7 @@ export class MemStorage implements IStorage {
   async getChatMessages(userId: number): Promise<ChatMessage[]> {
     return Array.from(this.chatMessagesMap.values())
       .filter((msg) => msg.userId === userId)
-      .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+      .sort((a, b) => (a.timestamp?.getTime() || 0) - (b.timestamp?.getTime() || 0));
   }
 
   async createChatMessage(insertMsg: InsertChatMessage): Promise<ChatMessage> {
@@ -344,7 +362,8 @@ export class MemStorage implements IStorage {
     const message: ChatMessage = {
       ...insertMsg,
       id,
-      timestamp
+      timestamp,
+      response: insertMsg.response || null
     };
     this.chatMessagesMap.set(id, message);
     return message;

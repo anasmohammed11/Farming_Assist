@@ -14,7 +14,7 @@ const Dashboard = () => {
   });
 
   useEffect(() => {
-    if (farms && farms.length > 0) {
+    if (farms && Array.isArray(farms) && farms.length > 0) {
       setFarmId(farms[0].id);
     }
   }, [farms]);

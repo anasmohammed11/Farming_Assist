@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
+import { apiRequest } from "../lib/queryClient";
 
 interface SidebarProps {
   user: {

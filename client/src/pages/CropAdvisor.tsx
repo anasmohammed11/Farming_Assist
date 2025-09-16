@@ -357,24 +357,24 @@ const CropAdvisor = () => {
                     
                     <h3 className="font-medium text-neutral-700 mb-2">Current Suitability</h3>
                     <div className={`mt-2 p-3 rounded-lg ${
-                      weather?.temperature && 
+                      (weather as any)?.temperature && 
                       (
-                        (selectedCrop === 'tomatoes' && weather.temperature >= 21 && weather.temperature <= 24) ||
-                        (selectedCrop === 'chilies' && weather.temperature >= 24 && weather.temperature <= 32) ||
-                        (selectedCrop === 'okra' && weather.temperature >= 24 && weather.temperature <= 32) ||
-                        (selectedCrop === 'rice' && weather.temperature >= 20 && weather.temperature <= 30) ||
-                        (selectedCrop === 'sugarcane' && weather.temperature >= 27 && weather.temperature <= 30)
+                        (selectedCrop === 'tomatoes' && (weather as any).temperature >= 21 && (weather as any).temperature <= 24) ||
+                        (selectedCrop === 'chilies' && (weather as any).temperature >= 24 && (weather as any).temperature <= 32) ||
+                        (selectedCrop === 'okra' && (weather as any).temperature >= 24 && (weather as any).temperature <= 32) ||
+                        (selectedCrop === 'rice' && (weather as any).temperature >= 20 && (weather as any).temperature <= 30) ||
+                        (selectedCrop === 'sugarcane' && (weather as any).temperature >= 27 && (weather as any).temperature <= 30)
                       ) 
                       ? 'bg-success/20 text-success' 
                       : 'bg-warning/20 text-warning'
                     }`}>
-                      {weather?.temperature && 
+                      {(weather as any)?.temperature && 
                       (
-                        (selectedCrop === 'tomatoes' && weather.temperature >= 21 && weather.temperature <= 24) ||
-                        (selectedCrop === 'chilies' && weather.temperature >= 24 && weather.temperature <= 32) ||
-                        (selectedCrop === 'okra' && weather.temperature >= 24 && weather.temperature <= 32) ||
-                        (selectedCrop === 'rice' && weather.temperature >= 20 && weather.temperature <= 30) ||
-                        (selectedCrop === 'sugarcane' && weather.temperature >= 27 && weather.temperature <= 30)
+                        (selectedCrop === 'tomatoes' && (weather as any).temperature >= 21 && (weather as any).temperature <= 24) ||
+                        (selectedCrop === 'chilies' && (weather as any).temperature >= 24 && (weather as any).temperature <= 32) ||
+                        (selectedCrop === 'okra' && (weather as any).temperature >= 24 && (weather as any).temperature <= 32) ||
+                        (selectedCrop === 'rice' && (weather as any).temperature >= 20 && (weather as any).temperature <= 30) ||
+                        (selectedCrop === 'sugarcane' && (weather as any).temperature >= 27 && (weather as any).temperature <= 30)
                       ) 
                       ? 'Current weather conditions are optimal for this crop.' 
                       : 'Current weather conditions are not ideal for this crop.'}

@@ -62,7 +62,7 @@ const Reports = () => {
   });
 
   useEffect(() => {
-    if (farms && farms.length > 0) {
+    if (farms && Array.isArray(farms) && farms.length > 0) {
       setFarmId(farms[0].id);
     }
   }, [farms]);
@@ -275,7 +275,7 @@ const Reports = () => {
                   <tr>
                     <td colSpan={3} className="px-6 py-4 text-sm text-center text-neutral-500">Loading activity logs...</td>
                   </tr>
-                ) : activityLogs && activityLogs.length > 0 ? (
+                ) : activityLogs && Array.isArray(activityLogs) && activityLogs.length > 0 ? (
                   activityLogs.map((log: any) => (
                     <tr key={log.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
